@@ -1,0 +1,141 @@
+# ============================================================
+# 预留扩展中间件编排（部署在 192.168.0.50，本机只做代码）
+#
+# 分组（compose profiles），按需单独启动，不一次性全起：
+#   mq     : RocketMQ NameServer + Broker + Dashboard
+#   mongo  : MongoDB
+#   milvus : Milvus standalone（etcd + minio + milvus）
+#
+# 常用命令（在 .50 本机、本文件所在目录执行）：
+#   docker compose --profile mq up -d
+#   docker compose --profile mongo up -d
+#   docker compose --profile milvus up -d
+#   docker compose --profile mq down
+#   docker compose ps
+#
+# 端口规划（避开 .50 已用的 3306/6379/5432/8848/11434）：
+#   RocketMQ NameServer 9876 | Broker 10911/10909 | Proxy 18080 | Dashboard 8089
+#   MongoDB 27017
+#   Milvus 19530 | Metrics 9091 | MinIO API 19000 | MinIO Console 19001 | etcd 2379(仅内网)
+# ============================================================
+
+services:
+
+  # ---------------- RocketMQ：NameServer ----------------
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.1
+    container_name: mw-rocketmq-namesrv
+    command: mqnamesrv
+    ports:
+      - "9876:9876"
+    networks: [mw-net]
+    restart: unless-stopped
+    profiles: [mq]
+
+  # ---------------- RocketMQ：Broker（含 Proxy，供客户端 5.0 协议接入） ----------------
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.1
+    container_name: mw-rocketmq-broker
+    command: sh mqbroker -n rocketmq-namesrv:9876 --enable-proxy
+    environment:
+      - NAMESRV_ADDR=rocketmq-namesrv:9876
+      - BROKER_MEM=-Xms1g -Xmx1g -Xmn512m
+    ports:
+      - "10911:10911"
+      - "10909:10909"
+      - "18080:8080"
+    depends_on:
+      - rocketmq-namesrv
+    networks: [mw-net]
+    restart: unless-stopped
+    profiles: [mq]
+
+  # ---------------- RocketMQ：Dashboard 控制台 ----------------
+  rocketmq-dashboard:
+    image: apacherocketmq/rocketmq-dashboard:1.0.0
+    container_name: mw-rocketmq-dashboard
+    ports:
+      - "8089:8080"
+    environment:
+      - JAVA_OPTS: -Drocketmq.namesrv.addr=rocketmq-namesrv:9876 -Dserver.port=8080
+    depends_on:
+      - rocketmq-namesrv
+    networks: [mw-net]
+    restart: unless-stopped
+    profiles: [mq]
+
+  # ---------------- MongoDB ----------------
+  mongodb:
+    image: mongo:7.0
+    container_name: mw-mongodb
+    ports:
+      - "27017:27017"
+    environment:
+      - MONGO_INITDB_ROOT_USERNAME=${MONGO_ROOT_USERNAME:videoagent}
+      - MONGO_INITDB_ROOT_PASSWORD=${MONGO_ROOT_PASSWORD:-CHANGE_ME}
+      - MONGO_INITDB_DATABASE=video_agent
+    volumes:
+      - mongo-data:/data/db
+    networks: [mw-net]
+    restart: unless-stopped
+    profiles: [mongo]
+
+  # ---------------- Milvus：etcd ----------------
+  milvus-etcd:
+    image: quay.io/coreos/etcd:v3.5.5
+    container_name: mw-milvus-etcd
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - etcd-data:/etcd
+    command: etcd -advertise-client-urls=http://milvus-etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    networks: [mw-net]
+    restart: unless-stopped
+    profiles: [milvus]
+
+  # ---------------- Milvus：MinIO 对象存储 ----------------
+  milvus-minio:
+    image: minio/minio:RELEASE.2023-03-20T20-16-18Z
+    container_name: mw-milvus-minio
+    environment:
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:minioadmin}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:-CHANGE_ME}
+    ports:
+      - "19000:9000"
+      - "19001:9001"
+    volumes:
+      - minio-data:/data
+    command: minio server /data --console-address ":9001"
+    networks: [mw-net]
+    restart: unless-stopped
+    profiles: [milvus]
+
+  # ---------------- Milvus：standalone ----------------
+  milvus-standalone:
+    image: milvusdb/milvus:v2.4.10
+    container_name: mw-milvus-standalone
+    command: ["milvus", "run", "standalone"]
+    environment:
+      ETCD_ENDPOINTS: milvus-etcd:2379
+      MINIO_ADDRESS: milvus-minio:9000
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    depends_on:
+      - milvus-etcd
+      - milvus-minio
+    networks: [mw-net]
+    restart: unless-stopped
+    profiles: [milvus]
+
+networks:
+  mw-net:
+    driver: bridge
+
+volumes:
+  mongo-data:
+  etcd-data:
+  minio-data:

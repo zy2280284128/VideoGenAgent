@@ -1,0 +1,20 @@
+# ============================================================
+# Milvus 对接配置片段（落到 videogenagent-rag）
+# 部署地址：192.168.0.50:19530（gRPC），Metrics 9091，MinIO Console 19001
+# 向量模型：bge-m3，维度 1024（与 pgvector 现有 embedding 维度一致）
+# 切换：rag.store.backend = pgvector（默认兜底）| milvus
+# 鉴权账号 root，密码由环境变量注入，不在仓库写死
+# ============================================================
+
+rag:
+  store:
+    backend: pgvector
+    collection: kb_doc
+    vector-dim: 1024
+    metric-type: COSINE
+    nlist: 1024
+    nprobe: 16
+    host: 192.168.0.50
+    port: 19530
+    username: root
+    password: ${MILVUS_PASSWORD:CHANGE_ME}

@@ -1,0 +1,216 @@
+# ============================================================
+# 后端配置脱敏模板（各模块 src/main/resources/application.yml 的参照）
+# 真实 application.yml 含内网凭证，已被 .gitignore 忽略，不入库。
+# 复制对应服务段落到本模块 application.yml，凭证通过环境变量或本地配置注入。
+# 内网地址 192.168.0.50 为私有演示地址；CHANGE_ME 处替换为真实密码。
+# ============================================================
+
+# -------------------- gateway (8080) --------------------
+server:
+  port: 8080
+spring:
+  application:
+    name: videogenagent-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.0.50:8848
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:CHANGE_ME}
+        namespace: public
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      routes:
+        - id: workflow
+          uri: lb://videogenagent-workflow
+          predicates: [Path=/workflow/**]
+        - id: content
+          uri: lb://videogenagent-content
+          predicates: [Path=/content/**]
+        - id: llm
+          uri: lb://videogenagent-llm
+          predicates: [Path=/llm/**]
+        - id: rag
+          uri: lb://videogenagent-rag
+          predicates: [Path=/rag/**]
+        - id: asset
+          uri: lb://videogenagent-asset
+          predicates: [Path=/asset/**]
+
+# -------------------- content (8102) --------------------
+server:
+  port: 8102
+spring:
+  application:
+    name: videogenagent-content
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.0.50:8848
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:CHANGE_ME}
+        namespace: public
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://192.168.0.50:3306/video_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:admin}
+    password: ${MYSQL_PASSWORD:CHANGE_ME}
+  data:
+    redis:
+      host: 192.168.0.50
+      port: 6379
+      password: ${REDIS_PASSWORD:CHANGE_ME}
+      database: 0
+    mongodb:
+      uri: mongodb://${MONGO_USERNAME:videoagent}:${MONGO_PASSWORD:CHANGE_ME}@192.168.0.50:27017/video_agent?authSource=admin
+content:
+  mongo:
+    enabled: true
+    database: video_agent
+
+# -------------------- llm (8103) --------------------
+server:
+  port: 8103
+spring:
+  application:
+    name: videogenagent-llm
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.0.50:8848
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:CHANGE_ME}
+        namespace: public
+llm:
+  provider: ollama            # ollama | mock | openai
+  ollama:
+    base-url: http://192.168.0.50:11434
+    chat-model: qwen2.5:1.5b
+    deep-model: qwen3:4b
+    embed-model: bge-m3
+    num-ctx: 8192
+    max-tokens: 3072
+    temperature: 0.6
+    timeout-seconds: 600
+  openai:
+    base-url: ${LLM_BASE_URL:https://api.deepseek.com/v1}
+    api-key: ${LLM_API_KEY:}
+    chat-model: ${LLM_CHAT_MODEL:deepseek-chat}
+    deep-model: ${LLM_DEEP_MODEL:deepseek-reasoner}
+    embed-model: ${LLM_EMBED_MODEL:bge-m3}
+    max-tokens: 3072
+    temperature: 0.6
+    timeout-seconds: 120
+
+# -------------------- rag (8104) --------------------
+server:
+  port: 8104
+spring:
+  application:
+    name: videogenagent-rag
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.0.50:8848
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:CHANGE_ME}
+        namespace: public
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    url: jdbc:postgresql://192.168.0.50:5432/video_agent_vector?currentSchema=public
+    username: ${PG_USER:postgres}
+    password: ${PG_PASSWORD:CHANGE_ME}
+rag:
+  chunk:
+    size: 200
+    overlap: 40
+  search:
+    top-k: 5
+    min-score: 0.3
+  store:
+    backend: pgvector          # pgvector | milvus
+    collection: kb_doc
+    vector-dim: 1024
+    metric-type: COSINE
+    nlist: 1024
+    nprobe: 16
+    host: 192.168.0.50
+    port: 19530
+    username: root
+    password: ${MILVUS_PASSWORD:CHANGE_ME}
+
+# -------------------- asset (8105) --------------------
+server:
+  port: 8105
+spring:
+  application:
+    name: videogenagent-asset
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.0.50:8848
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:CHANGE_ME}
+        namespace: public
+asset:
+  storage-dir: D:/workplace/videogenagent/storage
+  image-provider: placeholder   # placeholder | remote
+  video-provider: mock          # mock | remote
+  remote:
+    base-url: ""
+    api-key: ""
+    model: ""
+    size: "1024x1024"
+    video-base-url: ""
+    video-api-key: ""
+    video-model: ""
+    poll-max-attempts: 10
+    poll-interval-seconds: 3
+
+# -------------------- workflow (8101) --------------------
+server:
+  port: 8101
+spring:
+  application:
+    name: videogenagent-workflow
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 192.168.0.50:8848
+        username: ${NACOS_USERNAME:nacos}
+        password: ${NACOS_PASSWORD:CHANGE_ME}
+        namespace: public
+  data:
+    redis:
+      host: 192.168.0.50
+      port: 6379
+      password: ${REDIS_PASSWORD:CHANGE_ME}
+      database: 1
+workflow:
+  pool:
+    core-size: 2
+    max-size: 4
+    queue-capacity: 50
+agent:
+  react:
+    mode: plan                  # plan | react
+    max-steps: 12
+report:
+  enabled: true
+  daily-cron: "0 0 8 * * ?"
+  min-success-rate: 0.7
+  max-failed-count: 10
+  max-avg-elapsed-ms: 300000
+  max-total-tokens: 100000
+  alert-webhook: ""
+videogenagent:
+  mq:
+    enabled: true
+    name-server: 192.168.0.50:9876
+    topic: videogenagent_task
+    producer-group: videogenagent-producer
+    consumer-group: videogenagent-consumer
+    access-key: ${MQ_ACCESS_KEY:videoagent}
+    secret-key: ${MQ_SECRET_KEY:CHANGE_ME}

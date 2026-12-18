@@ -1,0 +1,11 @@
+# ============================================================
+# MongoDB 对接配置片段（落到需要存非结构化产物的模块，如 content 或新模块）
+# 部署地址：192.168.0.50:27017，库 video_agent
+# 账号与密码由环境变量注入，不在仓库写死（authSource=admin）
+# ============================================================
+
+spring:
+  data:
+    mongodb:
+      uri: mongodb://${MONGO_USERNAME:videoagent}:${MONGO_PASSWORD:CHANGE_ME}@192.168.0.50:27017/video_agent?authSource=admin
+      auto-index-creation: true

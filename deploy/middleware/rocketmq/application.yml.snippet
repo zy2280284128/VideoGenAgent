@@ -1,0 +1,16 @@
+# ============================================================
+# RocketMQ 对接配置片段（落到 videogenagent-workflow/src/main/resources/application.yml）
+# NameServer：192.168.0.50:9876；Broker：10911；Dashboard：8089
+# 切换：videogenagent.mq.enabled = true（MQ 收发，默认）| false（本地线程池兜底）
+# Broker 开启 ACL：access-key/secret-key 为 Broker acl.yml 账号。
+# ============================================================
+
+videogenagent:
+  mq:
+    enabled: true
+    name-server: 192.168.0.50:9876
+    topic: videogenagent_task
+    producer-group: videogenagent-producer
+    consumer-group: videogenagent-consumer
+    access-key: ${MQ_ACCESS_KEY:videoagent}
+    secret-key: ${MQ_SECRET_KEY:CHANGE_ME}

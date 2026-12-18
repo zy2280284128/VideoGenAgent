@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {
+      "id": "case-001",
+      "synopsis": "清晨，一只橘色小浣熊在竹林小院醒来，决定去参加擂台比武，半路遇到一只同样好胜的松鼠，两人从对峙到结伴。",
+      "expect": {
+        "episodeCount": 1,
+        "minShots": 3,
+        "requiredKeywords": ["浣熊", "擂台", "对峙"]
+      }
+    },
+    {
+      "id": "case-002",
+      "synopsis": "两个少年在旧书店争夺一本绝版漫画，争吵后发现彼此都在寻找同一本书的另一半，最后约定一起组队参加漫画比赛。",
+      "expect": {
+        "episodeCount": 2,
+        "minShots": 3,
+        "requiredKeywords": ["漫画", "组队", "比赛"]
+      }
+    }
+  ]
+}

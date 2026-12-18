@@ -1,0 +1,29 @@
+# ============================================================
+# SkyWalking OAP + UI（链路追踪后端）
+# demo 存储使用内置 H2；生产环境建议切换 Elasticsearch / MySQL。
+# 启动：docker compose up -d
+# UI 地址：http://<host>:8088
+# OAP gRPC 上报：<host>:11800
+# ============================================================
+services:
+  oap:
+    image: apache/skywalking-oap-server:9.7.0
+    container_name: sw-oap
+    ports:
+      - "11800:11800"   # agent 上报 gRPC
+      - "1234:1234"     # HTTP 查询
+    environment:
+      - SW_STORAGE=h2
+      - SW_HEALTH_CHECK=default
+    restart: unless-stopped
+
+  ui:
+    image: apache/skywalking-ui:9.7.0
+    container_name: sw-ui
+    ports:
+      - "8088:8080"
+    environment:
+      - SW_OAP_ADDRESS=http://oap:11800
+    depends_on:
+      - oap
+    restart: unless-stopped
